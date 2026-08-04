@@ -41,6 +41,10 @@ The worker is a standalone process managed by supervisord. It is completely inde
 5. **Fail** — Error captured in `job.data.error`, `status='failed'`, prompt reverts to `saved`, notifications sent
 6. **Abort** — Web UI sets `status='cancelled'`, worker kills subprocess (SIGTERM), notifications sent when the worker observes the terminal state
 
+Every new Job records `data.submitted_via` as `web` or `rest`. Historical REST
+submissions remain identifiable through the append-only API `AppLog` row that
+records their Job id.
+
 ## Worker Design
 
 The worker (`worker.py`) is a single persistent process that:

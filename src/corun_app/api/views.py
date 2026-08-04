@@ -574,7 +574,10 @@ class JobCreateView(APIView):
             definition = get_or_create_default_def()
 
         from codoc_app.generate import start_generation
-        job = start_generation(prompt, definition, triggered_by=request.user)
+        job = start_generation(
+            prompt, definition, triggered_by=request.user,
+            submitted_via='rest',
+        )
         _applog(request, f"Job {job.id} submitted via API (definition '{definition.name}')",
                 job_id=str(job.id), definition_id=str(definition.id))
         return Response(JobDetailSerializer(job).data, status=status.HTTP_201_CREATED)

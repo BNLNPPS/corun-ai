@@ -34,7 +34,8 @@ def get_or_create_default_def():
     return job_def
 
 
-def start_generation(prompt, job_def=None, triggered_by=None, system_prompt_version=None):
+def start_generation(prompt, job_def=None, triggered_by=None,
+                     system_prompt_version=None, submitted_via='web'):
     """Create a queued Job row. The worker daemon picks it up.
 
     `triggered_by` is the user who initiated this run — same as
@@ -47,6 +48,9 @@ def start_generation(prompt, job_def=None, triggered_by=None, system_prompt_vers
     pick the latest after a drift confirmation). None = use whatever
     is currently is_current at submission time. The pin is stored in
     job.data['system_prompt_version'] and the worker honors it.
+
+    `submitted_via` records whether the run entered through the web UI or
+    REST API. It is provenance used by source-owned operational summaries.
 
     Returns the Job immediately. The web app never runs claude -p.
     """
@@ -75,6 +79,7 @@ def start_generation(prompt, job_def=None, triggered_by=None, system_prompt_vers
         data={
             'system_prompt_version': sp_version,
             'definition_name': job_def.name,
+            'submitted_via': submitted_via,
         },
     )
 

@@ -182,7 +182,7 @@ human hands on configuration.
 
 ## Clients & integrations
 
-Two external clients consume the REST API and notification callback above. Their
+Three external clients consume corun-ai data and notifications. Their
 internals live in their own repositories; only their relationship to corun-ai is
 recorded here.
 
@@ -197,6 +197,10 @@ recorded here.
   launches corun-mcp-server as a stdio child. The callback payload it receives is
   specified in [docs/job-system.md](docs/job-system.md) § Job Notifications; the
   bot wiring is documented in `swf-monitor/docs/MCP.md` § PanDA Mattermost Bot.
+- **TJAI Capcom** — the source-owned `capcom_states()` producer returns neutral,
+  tile-ready state for the latest daily ePIC production assessment and the
+  latest non-REST corun-ai run. TJAI invokes the producer locally and stores
+  those payloads without interpreting them.
 
 ## Job System
 
