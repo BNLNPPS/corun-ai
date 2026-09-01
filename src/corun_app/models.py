@@ -309,6 +309,38 @@ class SystemPrompt(models.Model):
     def __str__(self):
         return f"{self.name} v{self.version}"
 
+    @classmethod
+    def latest_applicable(cls, group_id, version=None):
+        """Resolve the version of this group to run a job with: the exact
+        pinned `version` when it exists, else the is_current version, else
+        the highest version in the group. Returns None only when the group
+        has no versions at all. A missing or stale is_current flag must
+        never make a definition unrunnable; a group found in that state is
+        self-repaired — is_current is restored on the latest version so
+        every later consumer (UI, API, submission) sees a healthy group."""
+        qs = cls.objects.filter(group_id=group_id)
+        if version is not None:
+            sp = qs.filter(version=version).first()
+            if sp:
+                return sp
+        sp = qs.filter(is_current=True).first()
+        if sp:
+            return sp
+        sp = qs.order_by('-version').first()
+        if sp:
+            sp.is_current = True
+            sp.save(update_fields=['is_current', 'modified_at'])
+            from django.utils import timezone
+            AppLog.objects.create(
+                source='sysprompt',
+                timestamp=timezone.now(),
+                level=30, levelname='WARNING',
+                message=(f'self-repair: group {group_id} had no is_current '
+                         f'version; restored on {sp.name} v{sp.version}'),
+                extra_data={'group_id': str(group_id), 'version': sp.version},
+            )
+        return sp
+
 
 # ── Job System (Gen3 Scheduler) ──────────────────────────────────────────────
 

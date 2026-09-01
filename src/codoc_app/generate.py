@@ -60,14 +60,7 @@ def start_generation(prompt, job_def=None, triggered_by=None,
     sp_group_id = job_def.data.get('system_prompt_group_id')
     sp_version = None
     if sp_group_id:
-        if system_prompt_version is not None:
-            sp = SystemPrompt.objects.filter(
-                group_id=sp_group_id, version=system_prompt_version,
-            ).first()
-        else:
-            sp = SystemPrompt.objects.filter(
-                group_id=sp_group_id, is_current=True,
-            ).first()
+        sp = SystemPrompt.latest_applicable(sp_group_id, system_prompt_version)
         if sp:
             sp_version = sp.version
 

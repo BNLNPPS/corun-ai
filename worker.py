@@ -531,24 +531,23 @@ class Worker:
         # original or latest; either way the choice is recorded in
         # job.data['system_prompt_version'] at submission time and
         # the worker uses that exact version, never silently sliding
-        # to whatever became is_current in the meantime. Legacy jobs
-        # without a pinned version fall back to is_current.
+        # to whatever became is_current in the meantime. Unpinned jobs
+        # resolve to the latest applicable version: is_current when the
+        # group has one, else the highest version — a stale is_current
+        # flag must not make the definition unrunnable.
         sp_group_id = job_def.data.get('system_prompt_group_id')
         pinned_version = job.data.get('system_prompt_version')
         system_prompt = None
         if sp_group_id:
-            sp_qs = SystemPrompt.objects.filter(group_id=sp_group_id)
-            if pinned_version is not None:
-                system_prompt = sp_qs.filter(version=pinned_version).first()
-                if not system_prompt:
-                    _log('warning',
-                         f'sysprompt v{pinned_version} pinned in job '
-                         f'{job.id} not found in group {sp_group_id}; '
-                         f'falling back to is_current',
-                         job_id=str(job.id))
-                    system_prompt = sp_qs.filter(is_current=True).first()
-            else:
-                system_prompt = sp_qs.filter(is_current=True).first()
+            system_prompt = SystemPrompt.latest_applicable(
+                sp_group_id, pinned_version)
+            if (system_prompt and pinned_version is not None
+                    and system_prompt.version != pinned_version):
+                _log('warning',
+                     f'sysprompt v{pinned_version} pinned in job '
+                     f'{job.id} not found in group {sp_group_id}; '
+                     f'using v{system_prompt.version}',
+                     job_id=str(job.id))
         if not system_prompt:
             raise RuntimeError("No system prompt configured for definition")
 
