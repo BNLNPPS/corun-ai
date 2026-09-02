@@ -45,6 +45,16 @@ Every new Job records `data.submitted_via` as `web` or `rest`. Historical REST
 submissions remain identifiable through the append-only API `AppLog` row that
 records their Job id.
 
+A completed Claude job records the model that actually served it. The
+JobDefinition's `model` may be an alias (`fable`, `opus`, `sonnet`, `haiku`)
+that Claude Code resolves to the current release at run time; `claude -p
+--output-format json` reports the concrete id(s) in `modelUsage`. The worker
+stores the dominant id (most output tokens) as `data.model_id` on both the Job
+and the Page, e.g. `claude-fable-5-1`, and the full per-model `modelUsage`
+breakdown as `Job.data.model_usage`. `Page.data.generation_model` remains the
+definition's model value as submitted. Pages generated before this was added
+(2026-09-02) have no `model_id`.
+
 ## Worker Design
 
 The worker (`worker.py`) is a single persistent process that:

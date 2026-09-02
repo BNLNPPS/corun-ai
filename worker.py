@@ -979,8 +979,21 @@ class Worker:
                             cost_usd = parsed.get('total_cost_usd')
                             if cost_usd is not None and tokens is not None:
                                 tokens['cost_usd'] = cost_usd
+                            # Resolved model id. The JobDefinition may name an
+                            # alias (e.g. 'fable' = latest); modelUsage carries
+                            # the concrete id(s) that served the run. The
+                            # dominant one (most output tokens) is the page's
+                            # model_id; the full per-model breakdown is kept
+                            # on the job.
+                            model_usage = parsed.get('modelUsage') or None
+                            model_id = None
+                            if model_usage:
+                                model_id = max(
+                                    model_usage,
+                                    key=lambda m: (model_usage[m] or {}).get('outputTokens') or 0)
                             if content:
-                                self._complete_job(rj, content, elapsed, stderr=stderr, tokens=tokens)
+                                self._complete_job(rj, content, elapsed, stderr=stderr, tokens=tokens,
+                                                   model_id=model_id, model_usage=model_usage)
                             else:
                                 self._finish_job(rj, 'failed', 'CLI JSON result was empty')
                         except (json.JSONDecodeError, AttributeError) as exc:
@@ -1006,7 +1019,8 @@ class Worker:
                 _kill_job_tree(rj.process, grace_s=10)
                 self._finish_job(rj, 'failed', f'Timed out after {rj.timeout}s')
 
-    def _complete_job(self, rj, content_md, elapsed, has_thinking=False, stderr=None, tokens=None):
+    def _complete_job(self, rj, content_md, elapsed, has_thinking=False, stderr=None, tokens=None,
+                      model_id=None, model_usage=None):
         try:
             job = Job.objects.get(id=rj.job_id)
             prompt = Prompt.objects.get(id=rj.prompt_id)
@@ -1033,6 +1047,7 @@ class Worker:
                     'prompt_group_id': str(prompt.group_id),
                     'submitted_by': prompt.submitted_by.username if prompt.submitted_by else '',
                     'generation_model': job_def.data.get('model', 'sonnet'),
+                    'model_id': model_id,
                     'generation_time_s': round(elapsed, 1),
                     'job_id': str(job.id),
                     'system_prompt_version': job.data.get('system_prompt_version'),
@@ -1052,6 +1067,8 @@ class Worker:
                 'result_page_group_id': str(page.group_id),
                 'timing': round(elapsed, 1),
                 **(({'tokens': tokens}) if tokens else {}),
+                **(({'model_id': model_id}) if model_id else {}),
+                **(({'model_usage': model_usage}) if model_usage else {}),
             }
             job.save(update_fields=['status', 'data', 'modified_at'])
 
