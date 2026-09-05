@@ -161,13 +161,18 @@ Callback payload:
   "result_page_url": "https://epic-devcloud.org/doc/page/62a2e7c6-9e22-4dfa-bc9b-cc2aa80eebaf/",
   "job_api_url": "https://epic-devcloud.org/doc/api/v1/jobs/a28223d2-8a3c-4ff7-b28e-217edf12614c/",
   "timing": 301.2,
+  "started_at": "2026-05-08T15:00:01+00:00",
   "created_at": "2026-05-08T15:00:00+00:00",
   "modified_at": "2026-05-08T15:05:01+00:00"
 }
 ```
 
-Failed or cancelled jobs omit result page fields and `timing` when unavailable,
-and include `error`. `result_page_ui_visible` is false when the result page is
+`timing` is the run time in seconds from the subprocess start to the terminal
+state. It is present on every completed, failed, or cancelled job whose
+subprocess started, a timeout included, so the caller always has the time
+used; only a job that never started lacks it. `started_at` is the wall-clock
+subprocess start; `started_at` minus `created_at` is the queue wait. Failed or
+cancelled jobs omit result page fields and include `error`. `result_page_ui_visible` is false when the result page is
 hidden from the web UI — by its own `data.ui_visible=false` or by belonging to
 a section with `data.ui_visible=false` — internal documents whose owning system
 does its own reporting. Subscribers relaying notices to human channels should

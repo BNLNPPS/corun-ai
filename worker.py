@@ -300,6 +300,7 @@ def _job_notification_payload(job):
         'job_api_url': _public_url(f'/api/v1/jobs/{job.id}/'),
         'error': job.data.get('error'),
         'timing': job.data.get('timing'),
+        'started_at': job.data.get('started_at'),
         'created_at': job.created_at.isoformat(),
         'modified_at': job.modified_at.isoformat(),
     }
@@ -736,6 +737,7 @@ class Worker:
         job_data_update = {
             'system_prompt_version': system_prompt.version,
             'prompt_content': prompt.content,
+            'started_at': timezone.now().isoformat(),
         }
         if use_remote:
             job_data_update['tjai_entry_id'] = tjai_entry_id
@@ -1103,7 +1105,8 @@ class Worker:
         try:
             job = Job.objects.get(id=rj.job_id)
             job.status = status
-            job.data = {**job.data, 'error': error}
+            elapsed = time.monotonic() - rj.started
+            job.data = {**job.data, 'error': error, 'timing': round(elapsed, 1)}
             job.save(update_fields=['status', 'data', 'modified_at'])
 
             prompt = Prompt.objects.get(id=rj.prompt_id)
