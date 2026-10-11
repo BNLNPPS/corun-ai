@@ -224,7 +224,7 @@ The worker is a persistent daemon managed by supervisord. It:
 See [docs/deployment.md](docs/deployment.md) for operations guide.
 
 ```bash
-# Deploy: rsync + collectstatic + Apache reload + worker restart.
+# Deploy: rsync + collectstatic + web app restart + worker restart.
 # Refuses to run while jobs are queued or running (the restart would
 # orphan them); --force deploys anyway.
 ./deploy/update_from_dev.sh

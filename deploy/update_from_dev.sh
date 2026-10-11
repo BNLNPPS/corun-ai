@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync corun-ai to /var/www/corun-ai, install deps, collectstatic, reload apache, restart worker
+# Sync corun-ai to /var/www/corun-ai, install deps, collectstatic, restart its mod_wsgi daemon group and worker
 set -euo pipefail
 
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -48,11 +48,10 @@ fi
 
 "$VENV/bin/python" "$TARGET_DIR/src/manage.py" collectstatic --noinput
 
-# Touch WSGI script to trigger mod_wsgi daemon process reload
+# Touching the WSGI script restarts corun-ai's mod_wsgi daemon group alone. Apache is never reloaded:
+# the same Apache serves etaverse, epic-devcloud's /prod and /doc, primus and pax-eden, and a reload restarts every daemon group in it.
 touch "$TARGET_DIR/src/corun_project/wsgi_subpath.py"
-
-sudo systemctl reload apache2
 
 # Restart the corun worker (supervisor) so it picks up new code/deps
 sudo supervisorctl restart corun-worker
-echo "Deployment complete. Apache reloaded, worker restarted."
+echo "Deployment complete. Web app and worker restarted."

@@ -17,7 +17,8 @@ Serves the Django web UI at `/doc/`. WSGI subpath deployment via `wsgi_subpath.p
 
 - Config: `/etc/apache2/sites-enabled/` (epic-devcloud vhost)
 - Logs: `/var/log/apache2/epic-devcloud_*.log`
-- Reload: `sudo systemctl reload apache2`
+- Restart: `touch /var/www/corun-ai/src/corun_project/wsgi_subpath.py` restarts corun-ai's daemon group alone. Never reload
+  Apache for it: the same Apache serves etaverse, swf-remote's `/prod`, primus and pax-eden, and a reload restarts all of them.
 
 ### Job Worker (supervisord)
 
@@ -32,7 +33,7 @@ Runs `/var/www/corun-ai/worker.py` and polls for queued jobs.
 ## Deploy Procedure
 
 ```bash
-# 1. Deploy code. The script rsyncs, runs collectstatic, reloads Apache,
+# 1. Deploy code. The script rsyncs, runs collectstatic, restarts the web app,
 #    and restarts the worker. It refuses to run while jobs are queued or
 #    running — the worker restart would orphan them (worker.py marks any
 #    queued/running job failed on startup). --force deploys anyway,
@@ -182,11 +183,10 @@ The deploy script:
 2. rsync code to `/var/www/corun-ai/` (excludes .venv, .git, __pycache__)
 3. Fix permissions for Apache
 4. collectstatic
-5. Touch `wsgi_subpath.py` to trigger mod_wsgi reload
-6. `systemctl reload apache2`
-7. `supervisorctl restart corun-worker`
+5. Touch `wsgi_subpath.py`, which restarts corun-ai's mod_wsgi daemon group alone (Apache is never reloaded)
+6. `supervisorctl restart corun-worker`
 
-**IMPORTANT:** Apache reload is safe — it only affects the web UI, not running jobs. The worker restart is not: worker.py marks any queued/running job failed on startup, which is why the script refuses to deploy while such jobs exist.
+**IMPORTANT:** The web app restart is safe — it only affects the web UI, not running jobs. The worker restart is not: worker.py marks any queued/running job failed on startup, which is why the script refuses to deploy while such jobs exist.
 
 ## Supervisord Setup
 
