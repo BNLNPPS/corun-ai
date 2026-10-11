@@ -15,10 +15,12 @@
 
 Serves the Django web UI at `/doc/`. WSGI subpath deployment via `wsgi_subpath.py`.
 
-- Config: `/etc/apache2/sites-enabled/` (epic-devcloud vhost)
-- Logs: `/var/log/apache2/epic-devcloud_*.log`
+- Apache instance: ePIC's own, `apache2@epic` on 127.0.0.1:8444 behind Caddy, holding only epic-devcloud.org
+  (tjrepo `ops/ec2dev/caddy/README.md` § The two Apache instances)
+- Config: `/etc/apache2-epic/sites-enabled/epic-devcloud.conf`, managed in tjrepo `ops/ec2dev/apache-epic/`
+- Logs: `/var/log/apache2-epic/epic-devcloud_*.log`
 - Restart: `touch /var/www/corun-ai/src/corun_project/wsgi_subpath.py` restarts corun-ai's daemon group alone. Never reload
-  Apache for it: the same Apache serves etaverse, swf-remote's `/prod`, primus and pax-eden, and a reload restarts all of them.
+  Apache for it: the same instance serves swf-remote's `/prod`, and a reload restarts both.
 
 ### Job Worker (supervisord)
 
@@ -255,5 +257,5 @@ tail -50 /var/log/corun-ai/worker.log
 ### Apache errors after deploy
 
 ```bash
-sudo tail -50 /var/log/apache2/epic-devcloud_error.log
+sudo tail -50 /var/log/apache2-epic/epic-devcloud_error.log
 ```
