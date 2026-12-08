@@ -234,7 +234,17 @@ class Page(models.Model):
 
     class Meta:
         unique_together = ('group_id', 'version')
-        indexes = [models.Index(fields=['group_id', '-version'])]
+        indexes = [
+            models.Index(fields=['group_id', '-version']),
+            # The pages the browse UI lists (codoc_app.views._ui_visible_pages, current and published): the home page
+            # counts their tags at every load, and testing ui_visible unpacked each page's data, tens of kB of
+            # evidence, prompt and stderr, so every load read 20,000 blocks.
+            models.Index(
+                fields=['group_id'], name='page_ui_listed',
+                condition=models.Q(is_current=True, status='published')
+                & (models.Q(data__ui_visible=True) | models.Q(data__ui_visible__isnull=True)),
+            ),
+        ]
         ordering = ['-created_at']
 
     def __str__(self):
