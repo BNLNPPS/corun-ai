@@ -116,6 +116,9 @@ Generated pages can be curated after creation:
   is not used in corun page display.
 - The Documents list renders a tag filter above search. Multiple selected tags
   are applied as an AND filter.
+- Every save makes the next version. To correct a version's text in place,
+  keeping its number, use `scripts/page_set_content.py`. It replaces only
+  `content` and its rendering, and it checks the new text's SHA-256 first.
 
 Curated collections are intentionally not modeled as tags. Tags classify pages;
 future collections should be explicit ordered lists when editorial ordering or
