@@ -263,8 +263,9 @@ function pollQueue() {
         .catch(() => {});
 }
 
-// Full rebuild every 5 seconds
-setInterval(pollQueue, 5000);
+// Full rebuild every 5 seconds while the page is shown; a hidden tab does not poll, and polls at once when shown.
+setInterval(() => { if (!document.hidden) pollQueue(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) pollQueue(); });
 pollQueue();
 </script>
 {% endblock %}

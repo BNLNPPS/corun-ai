@@ -707,14 +707,30 @@ def page_detail(request, group_id):
 
 # ── Queue (job history) ─────────────────────────────────────────────────────
 
+def _queue_jobs(limit, *related):
+    """The newest `limit` jobs the queue shows: not hidden from the queue, and not in a section hidden from the UI.
+
+    A job's data carries a copy of its prompt (tens of kB), so a filter on a key of it unpacked every job's data at
+    each 5-second poll. The newest jobs outside hidden sections are found by their columns alone, a batch at a time;
+    only those are read whole, and queue_hidden is checked on them here."""
+    candidates = Job.objects.exclude(
+        prompt__section__in=Section.objects.filter(data__ui_visible=False),
+    ).order_by('-created_at').values_list('id', flat=True)
+    jobs, offset = [], 0
+    while len(jobs) < limit:
+        ids = list(candidates[offset:offset + limit])
+        if not ids:
+            break
+        offset += len(ids)
+        batch = Job.objects.filter(id__in=ids).select_related(*related).order_by('-created_at')
+        jobs.extend(j for j in batch
+                    if 'queue_hidden' not in (j.data or {}) or j.data['queue_hidden'] is False)
+    return jobs[:limit]
+
+
 def queue(request):
     """Job queue: running and completed jobs."""
-    visible_jobs = Q(data__queue_hidden=False) | Q(data__queue_hidden__isnull=True)
-    jobs = Job.objects.filter(visible_jobs).exclude(
-        prompt__section__in=Section.objects.filter(data__ui_visible=False),
-    ).select_related(
-        'definition', 'prompt',
-    ).order_by('-created_at')[:100]
+    jobs = _queue_jobs(100, 'definition', 'prompt')
     active = [j for j in jobs if j.status in ('queued', 'running')]
     completed = [j for j in jobs if j.status in ('completed', 'failed', 'cancelled')]
     return render(request, 'codoc_app/queue.html', {
@@ -728,12 +744,7 @@ def queue_status_api(request):
     from django.db.models import Count
     from django.utils import timezone as tz
 
-    visible_jobs = Q(data__queue_hidden=False) | Q(data__queue_hidden__isnull=True)
-    jobs = list(Job.objects.filter(visible_jobs).exclude(
-        prompt__section__in=Section.objects.filter(data__ui_visible=False),
-    ).select_related(
-        'definition', 'prompt__submitted_by', 'triggered_by',
-    ).order_by('-created_at')[:50])
+    jobs = _queue_jobs(50, 'definition', 'prompt__submitted_by', 'triggered_by')
 
     # Pre-compute "has any comments" per job in two batched queries — one
     # for prompt-group comments, one for result-page comments. A job is
