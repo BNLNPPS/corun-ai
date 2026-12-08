@@ -36,6 +36,7 @@ def main() -> int:
     ap.add_argument('--version', required=True, type=int, help='Version number to change in place')
     ap.add_argument('--file', required=True, help='UTF-8 Markdown file holding the new content')
     ap.add_argument('--sha256', required=True, help='Expected SHA-256 of the file')
+    ap.add_argument('--title', help='Also set the page title (data.title); other data keys stay')
     ap.add_argument('--dry-run', action='store_true', help='Check everything, write nothing')
     args = ap.parse_args()
 
@@ -52,17 +53,21 @@ def main() -> int:
 
     try:
         with transaction.atomic():
-            page = Page.objects.select_for_update().only('id', 'version', 'content', 'content_rendered').get(
+            page = Page.objects.select_for_update().only('id', 'version', 'content', 'content_rendered', 'data').get(
                 group_id=args.group, version=args.version)
             before = hashlib.sha256(page.content.encode('utf-8')).hexdigest()
             print(f'Page {page.id} group {args.group} v{page.version}: '
-                  f'{len(page.content.encode("utf-8"))} bytes, sha256 {before}')
+                  f'{len(page.content.encode("utf-8"))} bytes, sha256 {before}, title {(page.data or {}).get("title")!r}')
             if args.dry_run:
                 print('Dry run: nothing written.')
                 return 0
             page.content = content
             page.content_rendered = _render_markdown(content)
-            page.save(update_fields=['content', 'content_rendered', 'modified_at'])
+            fields = ['content', 'content_rendered', 'modified_at']
+            if args.title is not None:
+                page.data = {**(page.data or {}), 'title': args.title}
+                fields.append('data')
+            page.save(update_fields=fields)
     except Page.DoesNotExist:
         print(f'ERROR: no Page with group_id {args.group} and version {args.version}', file=sys.stderr)
         return 1
@@ -70,11 +75,15 @@ def main() -> int:
         traceback.print_exc()
         return 1
 
-    stored = Page.objects.only('content').get(group_id=args.group, version=args.version).content
+    row = Page.objects.only('content', 'data').get(group_id=args.group, version=args.version)
+    stored = row.content
     after = hashlib.sha256(stored.encode('utf-8')).hexdigest()
-    print(f'Stored: {len(stored.encode("utf-8"))} bytes, sha256 {after}')
+    print(f'Stored: {len(stored.encode("utf-8"))} bytes, sha256 {after}, title {(row.data or {}).get("title")!r}')
     if after != got:
         print('ERROR: the stored content does not match the file', file=sys.stderr)
+        return 1
+    if args.title is not None and (row.data or {}).get('title') != args.title:
+        print('ERROR: the stored title does not match --title', file=sys.stderr)
         return 1
     return 0
 
