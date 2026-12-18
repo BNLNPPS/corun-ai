@@ -111,12 +111,38 @@ The worker finds local CLIs from `src/.env` when explicit paths are set:
 
 ```bash
 CORUN_CLAUDE_PATH=/home/admin/.local/bin/claude
-CORUN_CODEX_PATH=/home/admin/.nvm/versions/node/v24.13.1/bin/codex
+CORUN_CODEX_PATH=/home/admin/.local/lib/corun-codex/node_modules/.bin/codex
 CORUN_ANTIGRAVITY_PATH=/home/admin/.local/bin/agy
 ```
 
 If a variable is unset, the worker falls back to the default paths in
 `worker.py`. Restart `corun-worker` after changing runner paths.
+
+### Codex CLI
+
+The worker runs Codex from its own installation, `/home/admin/.local/lib/corun-codex`, the first of the default
+paths in `worker.py`. Other Codex installations on the host are separate from it and keep their versions. It uses
+the account signed in under the worker's home (`~/.codex`).
+
+A Codex CLI runs the models in the catalog served to its version. A model released after that version is refused
+with `model_not_found` (`model_not_in_accessible_catalog`), so a Codex model added to `MODEL_CHOICES` may need a
+newer CLI: GPT-6.3 Astra needs 0.178.0 or later. Install or update the CLI with
+
+```bash
+npm install --prefix /home/admin/.local/lib/corun-codex --no-fund --no-audit @openai/codex@<version>
+```
+
+then check every Codex model that an active JobDefinition names, and restart `corun-worker` when no job is
+queued or running:
+
+```bash
+cd /var/www/corun-ai
+.venv/bin/python scripts/check_codex_model.py gpt-6.3-astra --effort xhigh --mcp lxr
+.venv/bin/python scripts/check_codex_model.py gpt-5.6-sol --effort xhigh --mcp lxr
+```
+
+The check runs the worker's own Codex command in the worker's job environment with a one-line prompt, and with
+`--mcp` has the model call a tool of that server.
 
 ## API Token Management
 

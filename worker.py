@@ -56,7 +56,10 @@ CLAUDE_PATHS = (
 )
 CODEX_PATHS = (
     [_codex_path_env] if _codex_path_env
-    else ['/home/admin/.nvm/versions/node/v24.13.1/bin/codex', '/usr/local/bin/codex']
+    # The worker's own Codex CLI first (docs/deployment.md § Codex CLI): a model runs only on a CLI
+    # version whose catalog has it.
+    else ['/home/admin/.local/lib/corun-codex/node_modules/.bin/codex',
+          '/home/admin/.nvm/versions/node/v24.13.1/bin/codex', '/usr/local/bin/codex']
 )
 ANTIGRAVITY_PATHS = (
     [_antigravity_path_env] if _antigravity_path_env
@@ -102,6 +105,28 @@ def _build_ca_bundle():
 
 
 CA_BUNDLE = _build_ca_bundle()
+
+
+def _job_env():
+    """The environment a local runner subprocess starts with (scripts/check_codex_model.py runs Codex in it too)."""
+    return {
+        'HOME': config('CORUN_WORKER_HOME', default=os.path.expanduser('~')),
+        'PATH': config(
+            'CORUN_WORKER_PATH',
+            default='/home/admin/.nvm/versions/node/v24.13.1/bin:/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin',
+        ),
+        'PYTHONIOENCODING': 'utf-8',
+        'LANG': 'C.UTF-8',
+        'LC_ALL': 'C.UTF-8',
+        'TJAI_ACTION_ID': 'codoc-generate',
+        # CA bundle that includes the InCommon IGTF intermediate (see
+        # _build_ca_bundle): NODE_EXTRA_CA_CERTS for claude -p (Node),
+        # SSL_CERT_FILE for deepseek_runner (httpx). The old hardcoded
+        # RHEL path (/etc/pki/tls/certs/ca-bundle.crt) does not exist on
+        # this Debian host, so it was a silent no-op.
+        'NODE_EXTRA_CA_CERTS': CA_BUNDLE,
+        'SSL_CERT_FILE': CA_BUNDLE,
+    }
 
 
 def _find_claude():
@@ -699,24 +724,7 @@ class Worker:
                     '--allowedTools', 'mcp__*',
                 ]
 
-        env = {
-            'HOME': config('CORUN_WORKER_HOME', default=os.path.expanduser('~')),
-            'PATH': config(
-                'CORUN_WORKER_PATH',
-                default='/home/admin/.nvm/versions/node/v24.13.1/bin:/home/admin/.local/bin:/usr/local/bin:/usr/bin:/bin',
-            ),
-            'PYTHONIOENCODING': 'utf-8',
-            'LANG': 'C.UTF-8',
-            'LC_ALL': 'C.UTF-8',
-            'TJAI_ACTION_ID': 'codoc-generate',
-            # CA bundle that includes the InCommon IGTF intermediate (see
-            # _build_ca_bundle): NODE_EXTRA_CA_CERTS for claude -p (Node),
-            # SSL_CERT_FILE for deepseek_runner (httpx). The old hardcoded
-            # RHEL path (/etc/pki/tls/certs/ca-bundle.crt) does not exist on
-            # this Debian host, so it was a silent no-op.
-            'NODE_EXTRA_CA_CERTS': CA_BUNDLE,
-            'SSL_CERT_FILE': CA_BUNDLE,
-        }
+        env = _job_env()
         env.update(codex_env)
         # DeepSeek runs need DEEPSEEK_API_KEY in the subprocess env. Read
         # from Django settings (loaded from .env via python-decouple) and
