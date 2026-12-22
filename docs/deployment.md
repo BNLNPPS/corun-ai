@@ -62,27 +62,30 @@ place, then `sudo supervisorctl restart corun-worker` (decouple reads it once at
 import). The process environment is not the source of truth — `ps`/`/proc`
 will show only `HOME`/`LANG`.
 
-### swf-testbed MCP access (token + TLS chain)
+### swf-testbed MCP access
 
 The `swf-testbed` entry in `MCP_SERVERS` (`src/corun_app/models.py`) is an HTTP
-MCP server at `https://pandaserver02.sdcc.bnl.gov/swf-monitor/mcp/`. Two things
-are required for any job to reach it; without either, every connect fails:
+MCP server at `https://epic-devcloud.org/prod/mcp/`, the swf-remote relay of the
+swf-monitor MCP endpoint. Claude Code 2.1.304 and later refuse the certificate
+chain of the monitor's own address on pandaserver02 (`CERT_REJECTED`). The
+relay serves every monitor tool except `ai_decide_proposal` and
+`epic_register_ai_assessment`; the production-side harness registers
+assessments, so a job needs neither.
 
-- **Bearer token.** The endpoint's FastMCP app requires `Authorization: Bearer
-  <token>` — no token returns `401 Authorization required`. The token is
-  `SWF_MONITOR_MCP_TOKEN` in `src/.env` (a mirror of the host's
-  `~/.env SWF_MONITOR_MCP_TOKEN`); the config injects it as a `headers` entry,
-  which the Claude and Codex runners pass to their CLI MCP configuration and
-  `deepseek_runner` passes to `streamablehttp_client`.
-- **TLS intermediate.** The server presents only its leaf cert (issued by
-  *InCommon RSA IGTF Server CA 3*), omitting that intermediate, so clients
-  cannot build the chain to the USERTrust root and verification fails with
-  "unable to get local issuer certificate." `worker.py:_build_ca_bundle()`
-  concatenates certifi's roots with the committed intermediate
-  (`deploy/certs/InCommonRSAIGTFServerCA3.pem`) into `data/ca-bundle.pem` and
-  points both `NODE_EXTRA_CA_CERTS` (Node-based CLIs) and `SSL_CERT_FILE`
-  (`deepseek_runner`, httpx) at it. The bundle is a superset of certifi, so it
-  is safe for all other HTTPS the subprocesses make.
+```bash
+CORUN_SWF_MCP_TOKEN=<swf-remote per-user token>
+CORUN_SWF_MCP_URL=https://epic-devcloud.org/prod/mcp/   # the default
+```
+
+The token is created on the account tokens page
+(`https://epic-devcloud.org/prod/account/tokens/`) and set in `src/.env`.
+Tools run as the token's user. Without a token every connect returns 401. The
+Claude and Codex runners pass it to their CLI MCP configuration, and
+`deepseek_runner` passes it to `streamablehttp_client`.
+
+`worker.py:_build_ca_bundle()` builds the CA bundle that the runner
+subprocesses and the job-completion callbacks to pandaserver02 use; the relay's
+certificate verifies without it.
 
 ### Assessment MCP credentials
 

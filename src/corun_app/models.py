@@ -126,14 +126,16 @@ MCP_SERVERS = {
         'label': 'SWF Testbed (PanDA, PCS, Workflows)',
         'config': {
             'type': 'http',
-            'url': 'https://pandaserver02.sdcc.bnl.gov/swf-monitor/mcp/',
-            # swf-monitor's FastMCP endpoint requires a bearer token; without
-            # it every connect is a 401. Token lives in src/.env (mirror of
-            # ~/.env SWF_MONITOR_MCP_TOKEN). The endpoint also serves its leaf
-            # cert without the InCommon IGTF intermediate — see worker.py's
-            # CA_BUNDLE, which fixes chain verification for both runners.
+            # swf-remote's relay of the swf-monitor MCP endpoint. Claude Code
+            # refuses the certificate chain of the monitor's own address
+            # (docs/deployment.md, swf-testbed MCP access). The token is a
+            # swf-remote per-user token; without it every connect is a 401.
+            'url': config(
+                'CORUN_SWF_MCP_URL',
+                default='https://epic-devcloud.org/prod/mcp/',
+            ),
             'headers': {
-                'Authorization': 'Bearer ' + config('SWF_MONITOR_MCP_TOKEN', default=''),
+                'Authorization': 'Bearer ' + config('CORUN_SWF_MCP_TOKEN', default=''),
             },
         },
     },

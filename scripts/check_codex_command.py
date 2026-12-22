@@ -36,7 +36,7 @@ mcp_conf = {
     },
     'swf-testbed': {
         'type': 'http',
-        'url': 'https://pandaserver02.sdcc.bnl.gov/swf-monitor/mcp/',
+        'url': 'https://epic-devcloud.org/prod/mcp/',
         'headers': {
             'Authorization': 'Bearer test-token',
         },
@@ -68,7 +68,7 @@ check('registered servers approved (stdio)',
 check('registered servers approved (http)',
       'mcp_servers.swf-testbed.default_tools_approval_mode="approve"' in cmd,
       joined)
-check('http url configured', 'mcp_servers.swf-testbed.url="https://pandaserver02.sdcc.bnl.gov/swf-monitor/mcp/"' in cmd, joined)
+check('http url configured', 'mcp_servers.swf-testbed.url="https://epic-devcloud.org/prod/mcp/"' in cmd, joined)
 check('bearer token env var configured',
       'mcp_servers.swf-testbed.bearer_token_env_var="CORUN_CODEX_MCP_SWF_TESTBED_TOKEN"' in cmd,
       joined)
