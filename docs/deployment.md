@@ -79,7 +79,25 @@ CORUN_SWF_MCP_URL=https://epic-devcloud.org/prod/mcp/   # the default
 
 The token is created on the account tokens page
 (`https://epic-devcloud.org/prod/account/tokens/`) and set in `src/.env`.
-Tools run as the token's user. Without a token every connect returns 401. The
+Tools run as the token's user, the `claude-ec2dev` service account. swf-remote's
+`scripts/issue_account_token.py` issues a token for that account and writes it
+to `src/.env`:
+
+```bash
+/home/admin/github/swf-remote/scripts/issue_account_token.py --label corun-ai \
+  --env-file /var/www/corun-ai/src/.env --name CORUN_SWF_MCP_TOKEN
+```
+
+Check the connection after a Claude Code update and after a change to the
+address or token. The check runs the worker's Claude CLI in the job environment
+and passes when a tool call returns a result:
+
+```bash
+cd /var/www/corun-ai
+.venv/bin/python scripts/check_claude_mcp.py swf-testbed
+```
+
+Without a token every connect returns 401. The
 Claude and Codex runners pass it to their CLI MCP configuration, and
 `deepseek_runner` passes it to `streamablehttp_client`.
 
