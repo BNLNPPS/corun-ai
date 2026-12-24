@@ -126,6 +126,34 @@ Rucio access for assessments flows through the swf-testbed MCP service
 swf-testbed host. The local `rucio-jlab` registry entry (read-only JLab
 account) remains available for other job types.
 
+### XRootD access
+
+The `xrootd` entry in `MCP_SERVERS` reads ePIC production files at JLab. It runs the
+[xrootd-mcp-server](https://github.com/eic/xrootd-mcp-server) build in `/home/admin/github/xrootd-mcp-server`,
+which calls the host's `xrdfs` and `xrdcp`:
+
+```bash
+sudo apt-get install xrootd-client
+```
+
+Its settings:
+
+- `XROOTD_SERVER`: `root://dtn2304.jlab.org:8443`, JLab's read-only door. No credentials are needed.
+- `XROOTD_BASE_DIR`: `/jlab-osdf-ro/eic/EPIC/volatile`, the parent of `RECO`, `FULL` and `EVGEN`. Relative paths
+  resolve under it and absolute paths outside it are refused.
+- `X509_CERT_DIR`: `/etc/ssl/certs`. The door requires TLS, and the client's default CA directory,
+  `/etc/grid-security/certificates`, does not exist on this host.
+
+`read_file` with a byte range fails, because the server passes `xrdcp` a `--range` option that `xrdcp` does not
+have. Listings, file details and the ROOT analysis tools are unaffected.
+
+Check the connection after a change to these settings:
+
+```bash
+cd /var/www/corun-ai
+.venv/bin/python scripts/check_claude_mcp.py xrootd --tool list_campaigns
+```
+
 ### AI runner paths
 
 The worker finds local CLIs from `src/.env` when explicit paths are set:

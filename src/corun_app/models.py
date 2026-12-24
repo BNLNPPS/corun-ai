@@ -144,9 +144,14 @@ MCP_SERVERS = {
         'config': {
             'command': 'node',
             'args': ['/home/admin/github/xrootd-mcp-server/build/src/index.js'],
+            # The server runs the host's xrdfs and xrdcp (Debian package
+            # xrootd-client). X509_CERT_DIR points them at the system CA
+            # directory; their default, /etc/grid-security/certificates, does
+            # not exist on this host (docs/deployment.md, XRootD access).
             'env': {
-                'XROOTD_SERVER': 'root://dtn-eic.jlab.org',
-                'XROOTD_BASE_DIR': '/volatile/eic/EPIC',
+                'XROOTD_SERVER': 'root://dtn2304.jlab.org:8443',
+                'XROOTD_BASE_DIR': '/jlab-osdf-ro/eic/EPIC/volatile',
+                'X509_CERT_DIR': '/etc/ssl/certs',
             },
         },
     },
